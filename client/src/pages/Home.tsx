@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpLeft,
@@ -120,9 +120,34 @@ export default function Home() {
   const [openFaq, setOpenFaq] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userRatings, setUserRatings] = useState<Record<string, number>>({});
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [newsletterSent, setNewsletterSent] = useState(false);
 
   useEffect(() => {
     document.title = "نَفَس | دليل الأراكيل والشيشة والنكهات المميزة 2026";
+  }, []);
+
+  useEffect(() => {
+    let frame = 0;
+    const updateProgress = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        setScrollProgress(scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0);
+        frame = 0;
+      });
+    };
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateProgress);
+      window.removeEventListener("resize", updateProgress);
+    };
   }, []);
 
   useEffect(() => {
@@ -153,6 +178,14 @@ export default function Home() {
 
   const currentButton = buttons[activeButton];
   const buttonLabel = useMemo(() => ({ primary: "الزر الرئيسي", secondary: "زر المقارنات", newsletter: "زر النشرة" }[activeButton]), [activeButton]);
+  const searchResults = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    if (!query) return [];
+    return [
+      ...articles.filter((article) => `${article.title} ${article.category} ${article.excerpt}`.toLocaleLowerCase().includes(query)).map((article) => ({ title: article.title, meta: article.category, anchor: "#guides" })),
+      ...flavors.filter((flavor) => `${flavor.name} ${flavor.family} ${flavor.note}`.toLocaleLowerCase().includes(query)).map((flavor) => ({ title: flavor.name, meta: `نكهة ${flavor.family}`, anchor: "#flavors" })),
+    ];
+  }, [searchQuery]);
 
   function updateCurrent(field: keyof ButtonConfig, value: string) {
     setButtons((current) => ({ ...current, [activeButton]: { ...current[activeButton], [field]: value } }));
@@ -170,8 +203,15 @@ export default function Home() {
     });
   }
 
+  function subscribe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!newsletterEmail.trim()) return;
+    setNewsletterSent(true);
+  }
+
   return (
     <div className="site-shell" dir="rtl">
+      <div className="reading-progress" style={{ transform: `scaleX(${scrollProgress / 100})` }} aria-hidden="true" />
       <div className="topline"><span>محتوى هادئ، اختيارات أذكى</span><span>آخر تحديث: نوفمبر 2026</span></div>
       <header className="site-header">
         <a href="#top" className="brand" aria-label="نَفَس، الصفحة الرئيسية">
@@ -186,11 +226,13 @@ export default function Home() {
           <a href="#faq" onClick={() => setMobileOpen(false)}>الأسئلة الشائعة</a>
         </nav>
         <div className="header-actions">
-          <button className="icon-button" aria-label="بحث"><Search size={18} /></button>
+          <button className="icon-button" aria-label="بحث" aria-expanded={searchOpen} onClick={() => { setSearchOpen((open) => !open); setMobileOpen(false); }}><Search size={18} /></button>
           <button className="customize-trigger" onClick={() => setCustomizerOpen(true)}><Settings2 size={15} /> تخصيص الأزرار</button>
           <button className="mobile-toggle" onClick={() => setMobileOpen((open) => !open)} aria-label="فتح القائمة">{mobileOpen ? <X size={21} /> : <Menu size={21} />}</button>
         </div>
       </header>
+
+      {searchOpen && <section className="search-drawer" role="search"><div className="container search-inner"><div className="search-input-wrap"><Search size={17} /><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="ابحث عن دليل أو نكهة..." aria-label="ابحث في الموقع" /><button type="button" onClick={() => { setSearchQuery(""); setSearchOpen(false); }} aria-label="إغلاق البحث"><X size={17} /></button></div>{searchQuery.trim() && <div className="search-results" aria-live="polite">{searchResults.length ? searchResults.map((result) => <a href={result.anchor} key={`${result.anchor}-${result.title}`} onClick={() => { setSearchOpen(false); setSearchQuery(""); }}><span>{result.title}</span><small>{result.meta}</small><ArrowLeft size={15} /></a>) : <p>لا توجد نتائج مطابقة، جرّب كلمة أقصر.</p>}</div>}</div></section>}
 
       <main id="top">
         <section className="hero-section container">
@@ -254,7 +296,7 @@ export default function Home() {
 
         <section className="faq-section container" id="faq"><div className="faq-intro"><span className="section-kicker">أسئلة على السريع</span><h2>ما يدور في بالك،<br /><em>له جواب.</em></h2><p>معلومات واضحة تساعدك تستمتع بتجربتك بوعي واعتدال.</p></div><div className="faq-list">{faqs.map(([question, answer], index) => <div className={`faq-item ${openFaq === index ? "is-open" : ""}`} key={question}><button onClick={() => setOpenFaq(openFaq === index ? -1 : index)}><span>{question}</span><ChevronDown size={18} /></button>{openFaq === index && <p>{answer}</p>}</div>)}</div></section>
 
-        <section className="newsletter-section container" id="newsletter"><div><span className="section-kicker">رسالة خفيفة</span><h2>دليل جديد، عندما<br /><em>يستحق وقتك.</em></h2></div><div className="newsletter-form"><p>اشترك لتصلك اختياراتنا ومراجعاتنا الجديدة بدون ضجيج.</p><div className="newsletter-input"><input placeholder="بريدك الإلكتروني" aria-label="بريدك الإلكتروني" /><AppButton config={buttons.newsletter} /></div><small>لن نرسل إلا ما نحب أن نقرأه نحن أيضًا.</small></div></section>
+        <section className="newsletter-section container" id="newsletter"><div><span className="section-kicker">رسالة خفيفة</span><h2>دليل جديد، عندما<br /><em>يستحق وقتك.</em></h2></div><div className="newsletter-form"><p>اشترك لتصلك اختياراتنا ومراجعاتنا الجديدة بدون ضجيج.</p><form className="newsletter-input" onSubmit={subscribe}><input type="email" required value={newsletterEmail} onChange={(event) => { setNewsletterEmail(event.target.value); setNewsletterSent(false); }} placeholder="بريدك الإلكتروني" aria-label="بريدك الإلكتروني" /><button className="site-button site-button--pressable" type="submit" style={{ backgroundColor: buttons.newsletter.color, borderColor: buttons.newsletter.color }}>{newsletterSent ? "تم التسجيل" : buttons.newsletter.label}<Check size={16} /></button></form>{newsletterSent ? <small className="newsletter-success"><Check size={13} /> تم حفظ اهتمامك على هذا الجهاز.</small> : <small>لن نرسل إلا ما نحب أن نقرأه نحن أيضًا.</small>}</div></section>
       </main>
 
       <footer className="site-footer"><div className="container footer-inner"><div className="brand footer-brand"><span className="brand-mark"><Moon size={18} fill="currentColor" /></span><span><strong>نَفَس</strong><small>دليل الأراكيل والشيشة</small></span></div><p>محتوى مستقل لجلسات أهدأ واختيارات أذكى.</p><span>© 2026 نَفَس</span></div></footer>
