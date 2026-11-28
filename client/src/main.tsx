@@ -6,10 +6,13 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
+import { initAnalytics } from "./lib/analytics";
 import "./index.css";
+import "./analytics.css";
 
 const SEO_TITLE = "نَفَس | دليل الأراكيل والشيشة والنكهات المميزة 2026";
 document.title = SEO_TITLE;
+initAnalytics();
 
 const queryClient = new QueryClient();
 
